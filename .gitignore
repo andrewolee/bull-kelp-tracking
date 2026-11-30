@@ -1,6 +1,20 @@
 .venv/
 __pycache__/
 *.pyc
+.DS_Store
+
+# leftover ultralytics default runs_dir from an abandoned local training attempt
+/runs/
 
 # regenerable experiment outputs (re-run the script to recreate)
 experiments/*/out/
+
+# raw VIAME transect images (480MB, re-downloadable from viame.kitware.com with an account)
+# the annotation files (config.json, annotations.dive.json, annotations.viame.csv) ARE kept
+data/viame_annotated_transect/*.jpg
+
+# YOLO dataset dir is just symlinks to data/viame_annotated_transect + generated labels --
+# regenerate with build_dataset.py. Pretrained base weights are re-downloaded by ultralytics.
+experiments/yolo_finetune/dataset/
+experiments/yolo_finetune/yolov8n.pt
+experiments/yolo_finetune/yolov8s.pt

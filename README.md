@@ -43,7 +43,7 @@ Links from the 1-pager, verified reachable:
 
 - **Still images**: [Dropbox folder](https://www.dropbox.com/scl/fo/tb4zhxbxcydjcw2ulzn2x/AI6hLC_uTVSKmR7yAzxr_oA?rlkey=r5gdlz5lt1hvicb9o6ueq0ofh&dl=0) — the share link actually serves the whole folder as a zip. 96 real JPGs from Centennial Park, Sept–Oct 2022.
 - **Raw video**: [Google Drive](https://drive.google.com/file/d/1RK28xmY8yo-FMqfbQtPPxmdujq9r2AEu/view?usp=drive_link), `2022_8_15_forward_Centennial_Park_1.mp4` — 4K/30fps, 4.1GB. Confirmed public/downloadable, not yet pulled down (large).
-- **VIAME annotated transect**: [viame.kitware.com viewer](https://viame.kitware.com/#/viewer/6650f76027e66d3c73937562) — a JS single-page app, inaccessible via curl/scraping. Viewing the actual manual annotations needs a real browser session (possibly a login).
+- **VIAME annotated transect**: [viame.kitware.com viewer](https://viame.kitware.com/#/viewer/6650f76027e66d3c73937562) — runs on Kitware's Girder+DIVE platform. Folder *metadata* is public via the REST API, but actual images/annotation tracks require a (free) account login. Downloaded via the browser UI's export; see **Ground truth dataset** below.
 
 ## Dataset quality findings
 
@@ -69,8 +69,78 @@ Practical implications for any CV approach:
 3. **Rope/line vs. stipe disambiguation is a real, dominant problem** — at ~43% of frames, "is this a stipe or a mooring line" was the single most common judgment call, not an edge case.
 4. A VLM-based zero-shot classifier (used here as the baseline) is plausible for the coarse presence/absence call, but its reliability on the harder count-bucket distinction (single vs. small vs. large bundle) was not tested rigorously here and would need ground-truth comparison.
 
+## Ground truth dataset (VIAME-annotated transect)
+
+Downloaded (with a free viame.kitware.com account, via the browser export feature) the one transect CCR fully hand-annotated before pausing. Lives in `data/viame_annotated_transect/` (images gitignored — 480MB, re-downloadable; `config.json` / `annotations.dive.json` / `annotations.viame.csv` are committed).
+
+- **392 frames, sampled at 2fps** (~0.5s apart, ~3.3 minutes of transect) — denser than the "~2 second interval" the 1-pager proposes for production, likely because this pilot prioritized tracking continuity.
+- **127 distinct tracked objects, 630 bounding-box annotations, across 256/392 frames** (the other ~35% of frames have no kelp at all — real, substantial class imbalance, consistent with what the manual VLM review found on the separate Dropbox sample).
+- **Category breakdown:**
+
+  | Category | Count | Meaning |
+  |---|---|---|
+  | `KE_stipe` | 539 | single stipe |
+  | `KE_SST` | 44 | small bundle (CCR's actual label — the 1-pager's prose calls it `KE_SBST`) |
+  | `KE_LBST` | 41 | large bundle |
+  | `CR_kelp` | 6 | crab-on-kelp — **a 4th category not mentioned in the 1-pager**, tagged separately from the stipe itself |
+
+- **No exact stipe counts exist anywhere, even here** — checked the full per-track `attributes` field in the JSON export and it's empty on every track. CCR's own trained annotators only ever recorded the coarse 3-bucket category, never counted individual stipes within a bundle. This settles that question: exact counting was never attempted by anyone, not just us.
+- Visually spot-checking one real `KE_LBST` example (crop in `experiments/track_then_vote/out/gt_examples/`) showed only ~4-6 distinguishable strands, not the dense 20-30-strand tangle "large bundle" might suggest — their real threshold is close to the literal "4 or more," not a looser visual-mass judgment call.
+
+## Experiments
+
+### 1. Track-then-vote pilot (classical CV, no deep learning)
+
+Hypothesis: ambiguity in a single still (is this a stipe or a rope?) often resolves once you see the same object tracked across several frames. Code in `experiments/track_then_vote/`: a Hough-line detector (CLAHE contrast boost + Canny edges + probabilistic Hough transform, filtered to near-vertical angle) finds per-frame candidate stipe-like line segments; Farneback dense optical flow links candidate masks across consecutive frames via warp + IoU.
+
+Informal pilot on a 7-frame sequence (eyeballed, pre-ground-truth): confirmed the line detector correctly concentrates on the real stipe bundle (not scattered background noise), but also surfaced a concrete false positive — it mistook a fish's mottled body pattern for near-vertical line segments in one frame.
+
+### 2. Evaluating the classical pipeline against real ground truth
+
+Once the VIAME ground truth was available, re-ran the same detector + flow-linking against real boxes and real track identities instead of eyeballing (`experiments/viame_gt_eval/evaluate_classical_pipeline.py`):
+
+- **Detector recall — does it find *something* inside each real box?**
+
+  | Category | Hit rate |
+  |---|---|
+  | `CR_kelp` | 6/6 (100%) |
+  | `KE_LBST` | 39/41 (95.1%) |
+  | `KE_SST` | 39/44 (88.6%) |
+  | `KE_stipe` | 510/539 (94.6%) |
+  | **All** | **594/630 (94.3%)** |
+
+- **Precision (rough) — of all detected line-pixels, how many fall inside any real kelp box?** Only **26.3%** (5,594,653 / 21,262,499 pixels, boxes padded 15px). Roughly three-quarters of what the detector flags is background clutter mistaken for kelp — the fish-texture false positive from the informal pilot, at dataset scale.
+- **Flow-linking quality — on 501 real consecutive same-track frame pairs:** mean IoU 0.29, median 0.26, only **46.3%** (232/501) reach even a modest IoU ≥ 0.3 threshold.
+
+**Conclusion:** the classical pipeline is a strong *recall* tool (barely misses any real stipe/bundle/crab-kelp instance) but a weak *precision* tool (3 in 4 flagged lines are false alarms) and a middling *tracker* (flow-linking alone succeeds under half the time even on real consecutive frames at 2fps). Useful as a first-pass candidate generator, not as a standalone detector — would need a second-stage classifier to filter false positives, and a real tracker (e.g. Kalman filter + assignment, not raw flow-warp overlap) rather than optical flow alone.
+
+### 3. Fine-tuning YOLOv8 (nano vs. small) on the real boxes
+
+Code in `experiments/yolo_finetune/`. Converted the 630 VIAME boxes to YOLO format with a **time-based train/val split** (frames ≥ index 320 go to val, not a random shuffle) — a random split would leak near-duplicate adjacent frames between train and val and give a meaningless inflated score. Result: 320 train images (513 boxes) / 72 val images (116 boxes). Trained on a rented RunPod GPU (RTX A4000) after the local M1 kept stalling on laptop sleep.
+
+| | Precision | Recall | mAP50 | mAP50-95 |
+|---|---|---|---|---|
+| **YOLOv8n (nano)** | 0.522 | 0.385 | **0.424** | **0.201** |
+| **YOLOv8s (small)** | 0.473 | 0.383 | 0.420 | 0.178 |
+
+**Nano matched or slightly beat small on every metric** — confirms the data-limited (not compute-limited) read from earlier: 320 images isn't enough for the extra capacity in `small` to pay off, so there's no reason to reach for medium/large/x on this dataset size.
+
+Per-class breakdown only shows `KE_stipe` and `KE_LBST` — **`KE_SST` (44 total instances) and `CR_kelp` (6 total instances) had zero examples in the validation split**, a real consequence of how rare those categories are combined with a small, contiguous time-based val window, not a training bug.
+
+**vs. the classical pipeline** (caveat: not quite the same metric — classical recall/precision is pixel-containment-based with no confidence threshold, the trained model's is confidence+IoU-matched):
+
+| | Recall | Precision |
+|---|---|---|
+| Classical (Hough + optical flow) | 94.3% | 26.3% |
+| YOLOv8n (trained) | 38.5% | 52.2% |
+
+The trained model trades recall for precision relative to classical — pickier, misses more real stipes, but each detection is roughly twice as trustworthy. Recall is the metric most likely to improve with more training data; 320 images across 4 classes is thin.
+
+Weights, metrics, and plots for both runs are committed under `experiments/yolo_finetune/runs/stipe_n/` and `stipe_s/` (the training `dataset/` directory itself is gitignored — regenerate with `build_dataset.py`).
+
 ## Next steps
 
-1. Try a second baseline — classical edge/line detection (e.g. Hough transform for near-vertical lines) — and compare its hit rate against the VLM pass above on the same 96 images.
-2. Get real ground truth: hand-label a subset ourselves (or get access to the VIAME-annotated transect, which needs a real browser session) to check the VLM judgment calls above against something more rigorous.
-3. If a baseline shows any signal, consider reaching out to the Seattle Aquarium CCR team with concrete findings rather than a cold ask (see project conventions on outreach style).
+1. **Recall is the open problem.** 38.5% means the trained model still misses most real stipes. Likely levers: more training data (only have one transect/392 frames), heavier augmentation, or combining the classical detector's high recall as a candidate proposer with the trained model as a precision filter (two-stage).
+2. Two-stage pipeline: cheap presence/absence frame filter (given ~35% of frames are true negatives) before running anything heavier.
+3. `KE_SST`/`CR_kelp` need a smarter train/val split (e.g. stratified by category, not pure time-based) so they're actually represented in validation.
+4. If a baseline shows real signal, consider reaching out to the Seattle Aquarium CCR team with concrete findings rather than a cold ask (see project conventions on outreach style).
