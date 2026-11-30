@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+
+# regenerable experiment outputs (re-run the script to recreate)
+experiments/*/out/
