@@ -4,15 +4,13 @@ Computer vision for detecting and tracking bull kelp stipes (and tangled "bundle
 
 ## Background
 
-Source: [Seattle Aquarium CCR 1-pager on bull kelp tracking](https://github.com/Seattle-Aquarium/CCR_development/blob/main/1-pagers/bull_kelp_tracking.md), posted about two years ago and still unsolved — estimating kelp abundance by counting stipes from forward-facing ROV video, currently done entirely by manual review. See the 1-pager for full problem details.
+Source: [Seattle Aquarium CCR 1-pager on bull kelp tracking](https://github.com/Seattle-Aquarium/CCR_development/blob/main/1-pagers/bull_kelp_tracking.md) — estimating kelp abundance by counting stipes from forward-facing ROV video, currently done entirely by manual review.
 
-## Status
-
-As of this writing, the problem still looks genuinely open. The 1-pager hasn't been touched since Dec 2024 and is still listed as active in CCR_development's README. No issue in that repo references stipes or VIAME. A separate, more active repo (`CCR_kelp_feature_detection`) exists but is working on photogrammetry and percent-cover classification, not stipe detection or tracking.
+A few things make this a harder CV problem than it first looks, so an off-the-shelf detector isn't a great fit without some adaptation: stipes are thin, low-texture, near-vertical lines rather than a typical detection target; contrast varies a lot depending on whether the background is open water or seafloor; stipes often tangle into bundles of ambiguous size; and counting correctly requires tracking the same stipe across frames as the ROV moves, not just detecting it once. See the 1-pager for full detail.
 
 ## Data
 
-- **Sample stills**: a [Dropbox folder](https://www.dropbox.com/scl/fo/tb4zhxbxcydjcw2ulzn2x/AI6hLC_uTVSKmR7yAzxr_oA?rlkey=r5gdlz5lt1hvicb9o6ueq0ofh&dl=0) linked from the 1-pager — 96 JPGs from Centennial Park, Sept-Oct 2022. Turned out to be a general ROV photo dump across five separate dives rather than a curated stipe dataset — some frames are rocky-wall/anemone habitat with no kelp in them at all.
+- **Sample stills**: a [Dropbox folder](https://www.dropbox.com/scl/fo/tb4zhxbxcydjcw2ulzn2x/AI6hLC_uTVSKmR7yAzxr_oA?rlkey=r5gdlz5lt1hvicb9o6ueq0ofh&dl=0) linked from the 1-pager — 96 JPGs from Centennial Park, Sept-Oct 2022, spanning five separate dives.
 - **Raw video**: [2022_8_15_forward_Centennial_Park_1.mp4](https://drive.google.com/file/d/1RK28xmY8yo-FMqfbQtPPxmdujq9r2AEu/view?usp=drive_link), 4K/30fps, 4.1GB.
 - **VIAME-annotated transect**: the one transect CCR fully hand-labeled, pulled via a viame.kitware.com account. Lives in `data/viame_annotated_transect/` (images gitignored, ~480MB; annotation files committed).
 
