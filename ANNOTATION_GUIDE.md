@@ -2,6 +2,8 @@
 
 Working notes for relabeling the pilot clip with oriented bounding boxes (OBB) at 5fps, for comparison against the existing axis-aligned 2fps dataset. Some of this is confirmed from hands-on use, some from DIVE's docs — noted where uncertain, since actual behavior didn't always match the docs.
 
+Use the **desktop app**, not the web version — noticeably faster/less laggy for this kind of frame-by-frame work.
+
 ## Setup (one-time)
 
 1. Confirm the dataset's annotation fps is set to 5.
@@ -23,15 +25,12 @@ Rather than going frame-by-frame and handling every visible object together, tra
 2. `1` — enter box (bounding-box) edit mode.
 3. Draw/adjust the box, rotate it to match the stipe's angle. (Category defaults to `KE_stipe` per the setup above — change it now if this is actually a bundle or crab.)
 4. Arrow forward *n* frames at a time (5 seemed to work well) rather than one at a time — auto-interpolate fills the gap, so you don't need to check every single frame.
-5. `K` — set a new keyframe at this frame.
-6. Adjust the keyframe's box (position + rotation) to fit.
-7. Repeat steps 4-6 until the object exits the scene, then move to the next object.
+5. Adjust the box (position + rotation) to fit the current frame. No need to press `K` first — moving or resizing a box automatically promotes that frame to a real keyframe, confirmed from exported JSON (every touched frame comes out `keyframe: true`, with no explicit keyframing step in between).
+6. Repeat steps 4-5 until the object exits the scene, then move to the next object.
 
 Since auto-interpolate is on by default (setup step 3), there's no separate step to turn interpolation on each time.
 
-**Stay in edit mode (don't hit `Esc`) for the whole loop** — if you stay in edit mode, pressing `K` drops you straight into editing the new keyframe immediately, no need to press `E` again each time. Only use `E` to recover if you get deselected unexpectedly.
-
-**Correcting an interpolated frame:** if a faded/interpolated box doesn't fit well on some frame, just move or resize it directly — editing it automatically promotes that frame to a real keyframe, no need to separately press `K` first.
+**Stay in edit mode (don't hit `Esc`) for the whole loop** — editing a box keeps you in edit mode for the next frame, no need to press `E` again each time. Only use `E` to recover if you get deselected unexpectedly.
 
 **Reading the timeline:** for a selected track, keyframes show as **cyan ticks**, interpolated spans as **yellow lines**, and gaps (no box at all) as empty regions — useful for checking your work without guessing.
 
@@ -49,7 +48,7 @@ Note: right-click-to-toggle-edit-mode (mentioned in DIVE's docs) didn't do anyth
 | Key | Action |
 |---|---|
 | `N` | Create new track/detection |
-| `K` | Toggle keyframe at current frame for selected track |
+| `K` | Toggle keyframe at current frame for selected track (not needed in the main labeling loop above — editing a box keyframes it automatically) |
 | `I` | Toggle interpolation for current range of selected track |
 | Left click (on box) | Select track/detection |
 | Ctrl + left click | Add/remove track from multi-selection |
