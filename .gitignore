@@ -22,3 +22,6 @@ experiments/yolo_finetune/yolov8s.pt
 # trained model weights (large binaries) -- keep metrics.csv/train.log/training_config.json,
 # re-run training against the committed code+data to regenerate weights
 experiments/rfdetr/results/*.pth
+
+# pretrained base weights, re-downloaded by ultralytics on first run
+yolov8n-obb.pt
