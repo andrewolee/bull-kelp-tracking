@@ -16,7 +16,7 @@ A few things make this a harder CV problem than it first looks, so an off-the-sh
 
 ### Ground truth
 
-392 frames sampled at 2fps (~0.5s apart, ~3.3 minutes of transect) — denser than the ~2 second interval the 1-pager proposes for production, likely because this pilot prioritized tracking continuity. 127 distinct tracked objects, 630 bounding-box annotations, across 256 of the 392 frames (the rest have no kelp in view at all).
+392 frames spanning roughly 45s-573s of the ~12-minute raw video (~8.8 minutes), at an irregular average interval of ~1.3s/frame rather than a fixed rate — denser than the ~2 second interval the 1-pager proposes for production, likely because this pilot prioritized tracking continuity. 127 distinct tracked objects, 630 bounding-box annotations, across 256 of the 392 frames (the rest have no kelp in view at all).
 
 | Category | Count | Meaning |
 |---|---|---|
@@ -45,7 +45,7 @@ Code: `experiments/yolo_finetune/` and `experiments/rfdetr/`. Trained on a rente
 
 ## Where this points next
 
-The annotation format itself looks like a real lever: oriented bounding boxes (boxes that tilt to match each stipe's actual angle, rather than a fixed axis-aligned rectangle) would fit thin diagonal stipes much more tightly, which should reduce the spurious-overlap problem above. Both YOLO and RF-DETR support training on this format now.
+The annotation format itself looks like a real lever: oriented bounding boxes (boxes that tilt to match each stipe's actual angle, rather than a fixed axis-aligned rectangle) would fit thin diagonal stipes much more tightly, which should reduce the spurious-overlap problem above. YOLO (via ultralytics' OBB task) supports this now; RF-DETR's OBB support exists only as an unmerged draft PR as of writing, not in any released version.
 
 The other clear gap is data. The current train/val split, however carefully done, is still frames from a single dive — it controls for near-duplicate frames but not for the fact that the whole transect shares one day's lighting, visibility, and specific scenery. A model could be learning that day's conditions rather than generalizing. Testing on a genuinely different transect (different day, different dive) would be a much stronger check, and the rarest categories (`KE_SST`, `CR_kelp`) need more real examples to learn at all — 6 total instances of crab-on-kelp isn't enough to define the category, let alone train on it.
 
