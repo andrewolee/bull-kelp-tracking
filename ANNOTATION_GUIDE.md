@@ -13,7 +13,8 @@ Use the **desktop app**, not the web version — noticeably faster/less laggy fo
 ## Labeling convention (match the existing dataset)
 
 - Single visible stipe → its own tight box, `KE_stipe`.
-- A tangled cluster → **one box around the whole thing**, not one box per stipe inside it. Label `KE_SST` (2-3 stipes) or `KE_LBST` (4+), based on a rough visual count.
+- Two or more stipes close together or running parallel, but you can still tell where one ends and the other begins → **separate `KE_stipe` boxes, one per stipe**, even if they touch or the boxes end up nearly overlapping. Zoom in first (scroll/+/-) if it's hard to place two tight boxes at normal zoom — don't default to one box just because it's fiddly. This matters more for OBB than it did for the old axis-aligned data: the whole point of a tightly-angled box is that two correctly-separated stipes shouldn't falsely overlap, and merging them into one box throws that advantage away before it's even tested.
+- A tangled cluster, where you genuinely can't resolve individual stipes → **one box around the whole thing**. Label `KE_SST` (2-3 stipes) or `KE_LBST` (4+), based on a rough visual count.
 - Confident it's a real stipe, even if faint? Label it — the model needs exposure to hard, low-contrast real examples, not just easy ones.
 - Genuinely can't tell (rope vs. stipe, debris, etc.)? Skip it, don't guess. False positive labels actively teach the model wrong associations, which is worse than a missed real one. The original annotators did the same — at least one frame with a dense, ambiguous kelp mass has zero ground-truth boxes at all.
 
